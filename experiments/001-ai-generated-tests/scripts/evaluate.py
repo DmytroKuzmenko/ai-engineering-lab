@@ -54,6 +54,14 @@ def matrix_run(folder, variant, repeat):
     values = {r.attrib["testName"]: r.attrib["outcome"] for r in results}
     if len(values) != len(results):
         raise ValueError(f"Duplicate test display name in {name}")
+    counters = summary.find("./{*}Counters")
+    counts = Counter(values.values())
+    if (counters is None or int(counters.get("total", -1)) != len(values)
+            or int(counters.get("passed", -1)) != counts["Passed"]
+            or int(counters.get("failed", -1)) != counts["Failed"]
+            or any(int(counters.get(k, 0)) for k in ("error", "aborted", "timeout", "disconnected", "passedButRunAborted"))
+            or summary.find("./{*}Output/{*}ErrorInfo") is not None):
+        raise ValueError(f"Partial or invalid VSTest run for {name}")
     if code != int("Failed" in values.values()) or (summary.get("outcome") == "Failed") != bool(code):
         raise ValueError(f"Unexplained runner failure for {name}")
     return values
@@ -69,7 +77,8 @@ def classify(first, second):
             for fault in IDS:
                 if row[fault] != row["reference"]:
                     candidates[fault] = "detect" if row["reference"] == "Passed" else "reinforce"
-        cases[name] = {"stable": stable, "outcomes": row, "candidates": candidates}
+        cases[name] = {"stable": stable, "outcomes": row, "candidates": candidates,
+                       "repeat": {v: second[v][name] for v in VARIANTS}}
     return cases
 
 
@@ -114,7 +123,8 @@ def evaluate(source, dest, collect=True):
         else:
             result["compiled"] = True
             cases = read_matrix(folder)
-            clean = all(c["stable"] and c["outcomes"]["reference"] == "Passed" for c in cases.values())
+            clean = all(c["outcomes"]["reference"] == c["repeat"]["reference"] == "Passed"
+                        for c in cases.values())
             result.update(status="evaluated", cases=cases, eligible=clean)
             if collect and clean:
                 execute(source, dest / "metrics", "metrics")

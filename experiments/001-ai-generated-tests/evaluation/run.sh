@@ -28,13 +28,14 @@ if [[ "$1" == metrics ]]; then
 fi
 
 # Assembly substitution leaves the tests and their dependency graph unchanged.
-cp -r Tests/bin/Debug/net10.0 runner
 names=(reference combined D{01..12})
 for pass in 1 2; do
     for i in "${!names[@]}"; do
         if [[ $pass == 2 ]]; then i=$((13-i)); fi
         name=${names[i]}
         tag="$name-$pass"
+        rm -rf /work/runner
+        cp -r Tests/bin/Debug/net10.0 runner
         cp "/binaries/$name.dll" runner/Retail.dll
         code=0
         timeout -k 3 30 dotnet vstest runner/Tests.dll --ResultsDirectory:/work/out \

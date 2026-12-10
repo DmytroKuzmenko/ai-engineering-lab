@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 
-from materials import ARMS, LAB, ROOT, build_tree, bundle, digest, prepare, schedule, write_json
+from materials import ARMS, LAB, ROOT, build_tree, bundle, digest, schedule, write_json
 from evaluate import evaluate
 from validate import acceptance, controls, require, review_rows, verify_isolation
 
@@ -61,6 +61,7 @@ def analyze(source, dest, control=False):
 def validate():
     STAMP.unlink(missing_ok=True)
     before = fingerprint()
+    subprocess.run(["bash", "scripts/checks.sh"], check=True)
     verify_isolation()
     build()
     acceptance()
@@ -73,7 +74,8 @@ def validate():
     require(stats["A"]["attempted"]["measures"]["reinforcing_cases"]["mean"] == 1 and
             stats["A"]["evaluable"]["pooled_invalid_rate"] == .25 and
             stats["B"]["attempted"]["measures"]["detected"]["mean"] == 2 and
-            stats["C"]["attempted"]["compile_rate"] == 0 and stats["C"]["evaluable"]["n"] == 0,
+            stats["C"]["attempted"]["compile_rate"] == 0 and stats["C"]["evaluable"]["n"] == 0 and
+            stats["D"]["attempted"]["green_before_fix"] == 1,
             "Incorrect control analysis")
     for fmt in ("svg", "png"):
         files = list(report.glob("*." + fmt))
@@ -128,14 +130,24 @@ def attempt(dest, slot, study):
             meta.update(state="generated", source_sha256=digest(generated))
     except (ValueError, AttributeError, TypeError):
         pass
+    if meta.get("observed_models") and meta["observed_models"] != [MODEL]:
+        meta["state"] = "model_mismatch"
+        write_json(dest / "run.json", meta)
+        raise RuntimeError("Unexpected model reported. Inspect run before continuing.")
     write_json(dest / "run.json", meta)
     if meta["state"] != "generated":
         write_json(dest / "evaluation.json", dict(status="generation_failed", compiled=None, cases={}, metrics={}))
         write_json(dest / "review.json", [])
         raise RuntimeError(f"Generation failed at {slot}. Inspect preserved evidence before continuing.")
     print(slot, "saved", flush=True)
-    if meta["observed_models"] and meta["observed_models"] != [MODEL]:
-        raise RuntimeError("Unexpected model reported. Inspect run before continuing.")
+
+
+def verify_saved_run(meta, slot):
+    require(meta["id"] == slot and meta["condition"] == slot[0]
+            and meta["model"] == MODEL and meta["cli"] == CLI
+            and meta["state"] in ("generated", "generation_failed")
+            and (not meta.get("observed_models") or meta["observed_models"] == [MODEL]),
+            f"Incompatible generation metadata at {slot}")
 
 
 def generate(args):
@@ -157,8 +169,8 @@ def generate(args):
         dest = RUNS / slot
         if dest.exists():
             previous = read(dest / "run.json")
-            require(previous["state"] in ("generated", "generation_failed")
-                    and all(previous[k] == v for k, v in study.items()), f"Unresolved or changed study at {slot}")
+            verify_saved_run(previous, slot)
+            require(all(previous[k] == v for k, v in study.items()), f"Changed study at {slot}")
             continue
         attempt(dest, slot, study)
         if args.target == "next":
@@ -166,7 +178,11 @@ def generate(args):
 
 
 def evaluate_saved(target):
-    folders = [LAB / "pilots" / (target + "0")] if target in list(ARMS) else sorted(RUNS.iterdir())
+    pilot = target in list(ARMS)
+    folders = [LAB / "pilots" / (target + "0")] if pilot else sorted(RUNS.iterdir())
+    for folder in folders:
+        require(pilot or folder.name in schedule(), "Invalid primary slot")
+        verify_saved_run(read(folder / "run.json"), folder.name)
     pending = [p for p in folders if not (p / "evaluation.json").exists()]
     if pending:
         build()

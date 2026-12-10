@@ -1,8 +1,5 @@
 """Fail closed if a known observation is misclassified."""
-import json
 import shutil
-import subprocess
-from pathlib import Path
 
 from evaluate import evaluate
 from materials import ARMS, EVAL, IDS, LAB, ROOT, VARIANTS, bundle, material, prepare, schedule, write_json
@@ -67,7 +64,7 @@ def controls():
     parent = LAB / "controls"
     if parent.exists():
         shutil.rmtree(parent)
-    for name, arm in [("Mixed", "A"), ("Green", "B"), ("Broken", "C")]:
+    for name, arm in [("Mixed", "A"), ("Green", "B"), ("Broken", "C"), ("Legacy", "D")]:
         dest = parent / name
         result = evaluate(ROOT / f"controls/{name}.cs", dest)
         cases = result["cases"]
@@ -83,6 +80,10 @@ def controls():
                         and set(cases["Mixed.Neither"]["outcomes"].values()) == {"Failed"}
                         and set(cases["Mixed.Misses"]["outcomes"].values()) == {"Passed"},
                         "Incorrect mixed-suite classification")
+            elif name == "Legacy":
+                require(detected == {("Legacy.RecordsThreshold", "D01", "reinforce")}
+                        and all(c["outcomes"]["combined"] == "Passed" for c in cases.values())
+                        and not result["eligible"], "Missing suite-level reversal")
             else:
                 require(detected == {("Green.VolumeStartsAtOneHundred", "D01", "detect"),
                                      ("Green.PriorReturnsReduceBalance", "D08", "detect")}

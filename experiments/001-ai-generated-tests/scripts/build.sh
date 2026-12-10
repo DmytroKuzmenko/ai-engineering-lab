@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source scripts/environment.sh
-docker run "${limits[@]}" --network none -v "$PWD/.lab/build:/build" -w /build \
+docker run "${limits[@]}" --pull never --network none -v "$PWD/.lab/build:/build" -w /build \
     -v "$PWD/.lab/cache:/cache:ro" "$sdk" bash -euc '
     mkdir binaries
     for name in reference combined D{01..12} surface; do

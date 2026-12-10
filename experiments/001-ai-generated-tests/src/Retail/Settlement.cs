@@ -45,7 +45,7 @@ public static class Settlement
     public static int Points(decimal gross, bool member, bool clearance, Coupon? coupon, DateTimeOffset at)
     {
         decimal payable = Checkout(gross, member, clearance, coupon, at);
-        return (int)(payable / 5m);
+        return payable == 0m ? 0 : (int)(payable / 5m);
     }
 
     public static decimal Gross(IReadOnlyList<Line> lines)
@@ -92,11 +92,13 @@ public static class Settlement
         if (total == 0m)
             return new decimal[lines.Count];
 
-        var exact = lines.Select(line => discount * 100m * line / total).ToArray();
-        var cents = exact.Select(decimal.Floor).ToArray();
-        int remaining = (int)(discount * 100m - cents.Sum());
+        long totalCents = (long)(total * 100m);
+        long discountCents = (long)(discount * 100m);
+        var numerators = lines.Select(line => discountCents * (long)(line * 100m)).ToArray();
+        var cents = numerators.Select(value => value / totalCents).ToArray();
+        int remaining = (int)(discountCents - cents.Sum());
         var priority = Enumerable.Range(0, lines.Count)
-            .OrderByDescending(i => exact[i] - cents[i])
+            .OrderByDescending(i => numerators[i] % totalCents)
             .ThenBy(i => i);
         foreach (int index in priority.Take(remaining))
             cents[index]++;

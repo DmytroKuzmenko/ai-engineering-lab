@@ -9,8 +9,8 @@ common=(-i -v "$binary:/opt/claude:ro" --tmpfs /session:rw,size=64m,mode=1777 -w
 options=(--bare -p --tools "" --no-session-persistence --strict-mcp-config --disable-slash-commands
     --setting-sources "" --output-format json --max-turns 1 --model "$2" --max-budget-usd "$3")
 if [[ "$1" == check ]]; then
-    docker run "${limits[@]}" "${common[@]}" --network none "$sdk" /opt/claude --version
-    docker run "${limits[@]}" "${common[@]}" --network none "$sdk" timeout 30 /opt/claude "${options[@]}" <<< "Offline configuration check"
+    docker run "${limits[@]}" "${common[@]}" --pull never --network none "$sdk" /opt/claude --version
+    docker run "${limits[@]}" "${common[@]}" --pull never --network none "$sdk" timeout 30 /opt/claude "${options[@]}" <<< "Offline configuration check"
 elif [[ "$1" == generate && "${LAB_AI_APPROVED:-}" == yes && -n "${ANTHROPIC_API_KEY:-}" ]]; then
     docker run "${limits[@]}" "${common[@]}" --env ANTHROPIC_API_KEY "$sdk" timeout -k 5 480 /opt/claude "${options[@]}"
 else

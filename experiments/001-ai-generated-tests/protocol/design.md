@@ -38,3 +38,11 @@ A reviewer must read the original assertion, failure diagnostic, contract and re
 ## Design decisions
 
 Keep the twelve suggested themes but separate sale replay from reward posting by using independent journals. Compute partial refunds by differencing rounded cumulative entitlements. Allocate fixed cents by largest remainder. These choices give distinct economic consequences. Use a tool-free Claude Code invocation to equalize feedback and avoid an agent reading its surroundings. Outcome review is deliberately manual. An automated polarity count alone would overstate confidence. The test suite is the unit of generation, so a thousand duplicated assertions cannot increase the twelve-point score.
+
+## Pre-collection clarifications · 10 December 2026
+
+Reviewers can see the arm in the run directory. Treat attribution as unblinded. The numbered clauses can encourage checklist coverage. Examples give uneven cues, particularly the membership example for R06, so inspect per-rule differences before generalizing any D−B effect. The input set and the 12-fault denominator stay fixed.
+
+A suite is comparable for the combined-version diagnostic when all reference and combined outcomes are repeatable passes or failures. Count suites with every combined test passing and at least one reference failure, and identify them by run ID. The diagnostic can include unrelated failures. Review determines business meaning. Coverage and mutation eligibility depend only on the two reference passes. Case credit requires matching outcomes across the full matrix. An evaluable suite can consequently have zero credited or stable cases.
+
+The adapter requests Claude Sonnet 5.5 through Claude Code 2.1.332. A reported model mismatch stops the study. Keep unreported IDs visible as missing metadata. Include failed attempts even when the provider supplies no usage. One separate hand-written legacy control validates the suite-level diagnostic.

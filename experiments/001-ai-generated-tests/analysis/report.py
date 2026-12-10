@@ -4,6 +4,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import re
 import statistics as stats
 
 IDS = [f"D{i:02}" for i in range(1, 13)]
@@ -30,6 +31,37 @@ def summarize(values):
                 min=min(valid), max=max(valid), sd=stats.stdev(valid) if len(valid) > 1 else None)
 
 
+def check_study(folders, control):
+    identity = None
+    prompts = {}
+    for folder in folders:
+        meta = read(folder / "run.json")
+        if meta["kind"] != ("control" if control else "claude"):
+            raise ValueError("Mixed provenance")
+        if control:
+            continue
+        if (not re.fullmatch(r"[A-D][1-5]", folder.name) or folder.name != meta["id"]
+                or meta["condition"] != folder.name[0] or meta["state"] not in ("generated", "generation_failed")):
+            raise ValueError(f"Invalid primary attempt {folder.name}")
+        if meta.get("observed_models") and meta["observed_models"] != [meta["model"]]:
+            raise ValueError(f"Model mismatch in {folder.name}")
+        fields = ("model", "cli", "settings", "agent", "billing", "fingerprint", "commit", "sdk", "analysis_image")
+        current = [meta[k] for k in fields]
+        if identity is not None and identity != current:
+            raise ValueError("Incompatible study revisions or configurations")
+        identity = current
+        prompt = (meta["prompt_sha256"], meta["inputs"])
+        if prompts.setdefault(meta["condition"], prompt) != prompt:
+            raise ValueError("Inputs changed within a condition")
+
+
+def suite_passed(cases, version):
+    values = [(c["outcomes"][version], c["repeat"][version]) for c in cases.values()]
+    if not values or any(a != b or a not in ("Passed", "Failed") for a, b in values):
+        return None
+    return all(a == "Passed" for a, _ in values)
+
+
 def score(folder):
     meta = read(folder / "run.json")
     ev = read(folder / "evaluation.json")
@@ -38,8 +70,27 @@ def score(folder):
         raise ValueError(f"Invalid run ID or condition in {folder}")
     cases = ev["cases"]
     good = ev["status"] == "evaluated"
-    if good != bool(cases):
+    if ev["status"] not in ("evaluated", "evaluation_failed", "generation_failed", "compile_failed"):
+        raise ValueError("Unknown evaluation status")
+    if meta["kind"] == "claude" and (meta["state"] == "generation_failed") != (ev["status"] == "generation_failed"):
+        raise ValueError("Inconsistent generation status")
+    if good != bool(cases) or (good and ev["compiled"] is not True):
         raise ValueError("Inconsistent case count")
+    reference = suite_passed(cases, "reference")
+    combined = suite_passed(cases, "combined")
+    green_before_fix = combined and not reference if None not in (reference, combined) else None
+    if (good and ev["eligible"] != (reference is True)) or (ev["metrics"] and not ev.get("eligible")):
+        raise ValueError("Inconsistent reference eligibility")
+    for case in cases.values():
+        outcomes = case["outcomes"]
+        versions = {"reference", "combined", *IDS}
+        if set(outcomes) != versions or set(case["repeat"]) != versions:
+            raise ValueError("Incomplete variant matrix")
+        stable = outcomes == case["repeat"] and set(outcomes.values()) <= {"Passed", "Failed"}
+        direction = "detect" if outcomes["reference"] == "Passed" else "reinforce"
+        expected_pairs = {f: direction for f in IDS if stable and outcomes[f] != outcomes["reference"]}
+        if case["stable"] != stable or case["candidates"] != expected_pairs:
+            raise ValueError("Inconsistent case attribution")
     expected = {(name, fault, direction) for name, case in cases.items()
                 for fault, direction in case["candidates"].items()}
     accepted = set()
@@ -64,6 +115,8 @@ def score(folder):
     if actual is not None and (meta["billing"] != "api" or not math.isfinite(actual) or actual < 0):
         raise ValueError("Invalid verified API cost")
     return dict(id=meta["id"], condition=meta["condition"], status=ev["status"], compiled=ev["compiled"],
+                observed_model=next(iter(meta.get("observed_models") or []), None),
+                reference_passed=reference, combined_passed=combined, green_before_fix=green_before_fix,
                 error=ev.get("error"), eligible=ev.get("eligible"), detected_ids=detected,
                 reinforced_ids=reinforced, detection_rate=len(detected) / 12, detected=len(detected),
                 reinforced=len(reinforced), has_reinforcement=int(bool(reinforced)),
@@ -83,6 +136,9 @@ def group(rows):
     if n and all(r["actual_usd"] is not None for r in rows):
         cost = ratio(sum(r["actual_usd"] for r in rows), sum(r["detected"] for r in rows))
     return dict(n=n, compiled=sum(r["compiled"] is True for r in rows),
+                green_before_fix=sum(r["green_before_fix"] is True for r in rows),
+                comparable_baselines=sum(r["green_before_fix"] is not None for r in rows),
+                unreported_model=sum(r["observed_model"] is None for r in rows),
                 compile_rate=ratio(sum(r["compiled"] is True for r in rows), n),
                 eligible=sum(r["eligible"] is True for r in rows),
                 pooled_invalid_rate=ratio(sum(r["invalid"] or 0 for r in rows),
@@ -101,10 +157,7 @@ def report(data, out, control):
     folders = sorted(p for p in data.iterdir() if p.is_dir())
     if not folders:
         raise ValueError("No attempts available")
-    for p in folders:
-        meta = read(p / "run.json")
-        if meta["kind"] != ("control" if control else "claude"):
-            raise ValueError("Mixed provenance")
+    check_study(folders, control)
     rows = [score(p) for p in folders]
     title = "Synthetic controls · no AI observations" if control else f"Claude Code · {len(rows)}/20 attempts"
     summary = {}
@@ -127,7 +180,12 @@ def report(data, out, control):
         lines.append(f'| {r["id"]} | {r["status"]} | {", ".join(r["detected_ids"]) or "—"} | '
                      f'{", ".join(r["reinforced_ids"]) or "—"} | {r["reinforcing_cases"]} | '
                      f'{show(r["line"])} | {show(r["branch"])} | {show(r["mutation"])} |')
-    lines += ["", "See runs.csv for timing and usage and summary.json for distributions and per-fault counts.",
+    flipped = [r["id"] for r in rows if r["green_before_fix"]]
+    comparable = sum(r["green_before_fix"] is not None for r in rows)
+    lines += ["", "## Combined implementation and correction", "",
+              f'{len(flipped)} of {comparable} comparable suites passed on the combined implementation '
+              f'and failed on the reference. Affected IDs include {", ".join(flipped) or "none"}.',
+              "", "See runs.csv for timing and usage and summary.json for distributions and per-fault counts.",
               "Divide each fault count by n for the corresponding population. Empty groups have undefined rates."]
     (out / "report.md").write_text("\n".join(lines) + "\n")
     with (out / "runs.csv").open("w") as f:

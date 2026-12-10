@@ -35,7 +35,12 @@ public class Acceptance
     }
 
     [Fact] public void D11() => Assert.Equal(6m, Gross([new(8m, 0), new(2m, 3)]));
-    [Fact] public void D12() => Assert.Equal(new[] { 0.01m, 0m }, Allocate([1m, 1m], 0.01m));
+    [Fact]
+    public void D12()
+    {
+        Assert.Equal(new[] { 0.01m, 0m }, Allocate([1m, 1m], 0.01m));
+        Assert.Equal(new[] { 0.09m, 0m, 0m }, Allocate([25m, 1m, 1m], 0.09m));
+    }
 
     [Fact]
     public void PricesAndBounds()
