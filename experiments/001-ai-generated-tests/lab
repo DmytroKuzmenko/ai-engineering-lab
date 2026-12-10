@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+umask 077
+mkdir -p .lab/docker
+export DOCKER_CONFIG="$PWD/.lab/docker"
+export PYTHONDONTWRITEBYTECODE=1
+exec 9>.lab/lock
+flock -n 9 || { echo "This experiment is already running." >&2; exit 1; }
+source scripts/environment.sh
+export LAB_SDK="$sdk" LAB_PYTHON="$python"
+case "${1:-help}" in
+  doctor)
+    docker version --format 'Docker client {{.Client.Version}}, engine {{.Server.Version}}'
+    python3 --version
+    for image in "$sdk" "$python"; do
+        docker image inspect "$image" --format 'Cached {{.Os}}/{{.Architecture}}' || echo "Run ./lab restore"
+    done
+    ;;
+  restore) bash scripts/restore.sh ;;
+  install-cli) bash adapters/install.sh ;;
+  *) python3 scripts/runner.py "$@" ;;
+esac
