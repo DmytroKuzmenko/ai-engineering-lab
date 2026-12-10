@@ -1,0 +1,14 @@
+[
+  ["D01", "gross >= 100m", "gross > 100m"],
+  ["D02", "MidpointRounding.AwayFromZero", "MidpointRounding.ToEven"],
+  ["D03", "Money((subtotal - voucher) * 0.20m)", "Money(subtotal * 0.20m)"],
+  ["D04", "active && !clearance", "active"],
+  ["D05", "at < coupon.End", "at <= coupon.End"],
+  ["D06", "(int)(payable / 5m)", "(int)(gross / 5m)"],
+  ["D07", "credits.TryAdd(saleId, points)", "credits.TryAdd($\"{saleId}:{points}\", points)"],
+  ["D08", "Math.Min(requested, paid - returned)", "Math.Min(requested, paid)"],
+  ["D09", "Money(paid * (previous + requested) / quantity) - Money(paid * previous / quantity)", "Money(paid * requested / quantity)"],
+  ["D10", "sales.Add((storeId, saleId))", "sales.Add((storeId, saleId.ToUpperInvariant()))"],
+  ["D11", "line.UnitPrice * line.Quantity", "line.UnitPrice * Math.Max(1, line.Quantity)"],
+  ["D12", ".ThenBy(i => i)", ".ThenByDescending(i => i)"]
+]
