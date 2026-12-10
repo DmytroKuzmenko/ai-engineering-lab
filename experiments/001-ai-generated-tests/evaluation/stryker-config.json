@@ -1,0 +1,8 @@
+{
+  "stryker-config": {
+    "reporters": ["json", "progress"],
+    "concurrency": 2,
+    "thresholds": { "break": 0 },
+    "coverage-analysis": "perTest"
+  }
+}

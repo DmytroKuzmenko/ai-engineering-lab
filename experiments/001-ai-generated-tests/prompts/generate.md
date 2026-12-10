@@ -1,0 +1,3 @@
+You are a senior .NET developer. Write a maintainable xUnit test suite for the supplied Retail library. Cover everyday transactions, important business scenarios, boundaries and invalid inputs. Choose meaningful expected outcomes using only the supplied materials. Exercise the public API. Do not modify the library or project files. If a method body is a throwing stub, it represents a signature only.
+
+Return one complete C# source file for Tests/Generated.cs. Include any using directives, fixtures and helpers you need in that file. Use the existing test dependencies. Do not include commentary, Markdown or additional files.
