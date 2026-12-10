@@ -1,0 +1,18 @@
+# What the lab can add
+
+An input reaches a branch. An oracle decides whether the resulting price is acceptable. The two jobs can fail independently. [Barr, Harman, McMinn, Shahbaz and Yoo, IEEE TSE (2015)](https://doi.org/10.1109/TSE.2014.2372785) survey approaches including specifications, contracts and metamorphic relations. A different legitimate goal is to record what a legacy system does before changing it. [Feathers' characterization testing essay](https://michaelfeathers.silvrback.com/characterization-testing) explains why such a test may intentionally preserve a surprising result.
+
+## Closest work
+
+These are findings reported by the authors, checked against the linked records on 10 December 2026. Preprint designations describe the version consulted. A missing venue on arXiv cannot establish that a paper is unpublished.
+
+- Junda Zhao, Shurui Zhou and Eldan Cohen, [Evaluating and Mitigating the Misguidance Effect of Buggy Code in LLM-Generated Unit Tests](https://arxiv.org/abs/2607.22883) (2026, authors report ISSTA acceptance, [ACM DOI](https://doi.org/10.1145/3832204)). They report more assertions aligned with bugs and fewer effective tests with faulty code in context. Replacing code with inferred specifications helped in their setting. We repeat the directional comparison using independently authored requirements, with no repair loop.
+- Michael Konstantinou, Florian Tambon and Mike Papadakis, [On the risk of coding before testing: An empirical study on LLM-based test generation workflow](https://arxiv.org/abs/2607.05139) (July 2026 preprint). They report 14% fault detection after faulty code generation versus 25% for independent generation. Here the same pre-existing library is held fixed across sessions. We cannot measure error propagation from the model's own earlier coding turn.
+- Phouvadeth Vathana, Prapti Bhatt, Rishi Patel and Nasir U. Eisty, [LLM vs. Human Unit Tests: Fault Detection on Real Python Bugs](https://arxiv.org/abs/2606.08588) (June 2026 preprint). Their retrieval-assisted pipeline and general-purpose human tests showed similar coverage but different detection. Bug-relevant retrieval and different test objectives complicate any model vs. human inference. This lab makes no such comparison.
+- Tiancheng Ma and Nasir U. Eisty, [From Business Requirements to Test Assertions: Evaluating LLM-Generated Oracles on Real Bugs](https://arxiv.org/abs/2607.10277) (July 2026 preprint). Their ten-bug Java pilot found substantial model and bug variation. Our requirements precede the code and our unit of analysis is a whole generation.
+- [GitHub Next's TestPilot](https://github.com/githubnext/testpilot) is an archived, inspectable JavaScript/TypeScript generation pipeline. [Defects4J](https://github.com/rjust/defects4j) supplies reproducible Java bug/fix pairs. We borrow the paired execution idea. Seeded faults make a complete matrix tractable at the cost of historical realism.
+- [Just et al., FSE 2014](https://homes.cs.washington.edu/~rjust/publ/mutants_real_faults_fse_2014.pdf) found an association between mutant and real-fault detection after accounting for coverage. That population result cannot certify a particular suite. We record both outcomes separately.
+
+## Scope
+
+This is a conceptual replication and an engineering artifact. Decimal ties, validity instants, tender caps and replay keys are small enough to audit by hand and consequential enough to challenge an assertion. The incremental comparison of examples, isolated fault attribution and an executable .NET protocol are useful even if the earlier pattern disappears. There is no claim of priority, representative defect prevalence or a general ranking of models.
