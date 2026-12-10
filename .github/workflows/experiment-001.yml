@@ -1,0 +1,29 @@
+name: Experiment 001 offline controls
+on:
+  push:
+    paths:
+      - 'experiments/001-ai-generated-tests/**'
+      - '.github/workflows/experiment-001.yml'
+  pull_request:
+    paths:
+      - 'experiments/001-ai-generated-tests/**'
+      - '.github/workflows/experiment-001.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: experiments/001-ai-generated-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./lab doctor
+      - run: ./lab restore
+      - run: ./lab validate
