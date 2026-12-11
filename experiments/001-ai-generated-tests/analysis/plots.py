@@ -90,8 +90,11 @@ def charts(rows, summary, title, out):
 
     fig, axes = canvas("Time and token use by condition",
                        "Dots show measured runs. Lines show means. Token totals include cache reads and writes.", 3)
-    for ax, metric, label in zip(axes, ["generation_seconds", "evaluation_seconds", "tokens"],
-                                ["Generation (s)", "Evaluation (s)", "Reported tokens"]):
+    manual = any(row.get("session_seconds") is not None for row in rows)
+    timing = "session_seconds" if manual else "generation_seconds"
+    duration = "Operator session (s)" if manual else "Generation (s)"
+    for ax, metric, label in zip(axes, [timing, "evaluation_seconds", "tokens"],
+                                [duration, "Evaluation (s)", "Reported tokens"]):
         by_arm(ax, metric, label)
         ax.tick_params(labelsize=10)
     save(fig, "resources")

@@ -10,6 +10,7 @@ flock -n 9 || { echo "This experiment is already running." >&2; exit 1; }
 source scripts/environment.sh
 export LAB_SDK="$sdk" LAB_PYTHON="$python"
 case "${1:-help}" in
+  manual) shift; python3 scripts/manual.py "$@" ;;
   doctor)
     docker version --format 'Docker client {{.Client.Version}}, engine {{.Server.Version}}'
     python3 --version

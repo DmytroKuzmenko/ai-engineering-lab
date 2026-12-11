@@ -11,7 +11,7 @@ IDS = [f"D{i:02}" for i in range(1, 13)]
 ARMS = "ABCD"
 MEASURES = ["detection_rate", "detected", "reinforced", "reinforcing_cases", "has_reinforcement",
             "test_count", "invalid_rate", "line", "branch", "mutation", "generation_seconds",
-            "evaluation_seconds", "input_tokens", "output_tokens", "cache_read_tokens",
+            "evaluation_seconds", "session_seconds", "input_tokens", "output_tokens", "cache_read_tokens",
             "cache_write_tokens", "tokens", "estimated_usd", "actual_usd"]
 
 
@@ -36,7 +36,7 @@ def check_study(folders, control):
     prompts = {}
     for folder in folders:
         meta = read(folder / "run.json")
-        if meta["kind"] != ("control" if control else "claude"):
+        if meta["kind"] not in (("control",) if control else ("claude", "manual")):
             raise ValueError("Mixed provenance")
         if control:
             continue
@@ -45,7 +45,15 @@ def check_study(folders, control):
             raise ValueError(f"Invalid primary attempt {folder.name}")
         if meta.get("observed_models") and meta["observed_models"] != [meta["model"]]:
             raise ValueError(f"Model mismatch in {folder.name}")
-        fields = ("model", "cli", "settings", "agent", "billing", "fingerprint", "commit", "sdk", "analysis_image")
+        fields = ("kind", "model", "cli", "settings", "agent", "billing", "fingerprint", "commit", "sdk", "analysis_image")
+        if meta["kind"] == "manual":
+            fields += ("effort", "binary_sha256")
+            if (meta["billing"] != "subscription" or meta["effort"] != meta["settings"]["effort"]
+                    or meta["agent"] not in ("Claude Code", "OpenAI Codex")
+                    or meta["actual_usd"] is not None or meta["estimated_usd"] is not None
+                    or (meta["state"] == "generated" and
+                        (not meta["operator_confirmed"] or meta["observed_models"] != [meta["model"]]))):
+                raise ValueError("Inconsistent manual session evidence")
         current = [meta[k] for k in fields]
         if identity is not None and identity != current:
             raise ValueError("Incompatible study revisions or configurations")
@@ -72,7 +80,7 @@ def score(folder):
     good = ev["status"] == "evaluated"
     if ev["status"] not in ("evaluated", "evaluation_failed", "generation_failed", "compile_failed"):
         raise ValueError("Unknown evaluation status")
-    if meta["kind"] == "claude" and (meta["state"] == "generation_failed") != (ev["status"] == "generation_failed"):
+    if meta["kind"] != "control" and (meta["state"] == "generation_failed") != (ev["status"] == "generation_failed"):
         raise ValueError("Inconsistent generation status")
     if good != bool(cases) or (good and ev["compiled"] is not True):
         raise ValueError("Inconsistent case count")
@@ -115,6 +123,8 @@ def score(folder):
     if actual is not None and (meta["billing"] != "api" or not math.isfinite(actual) or actual < 0):
         raise ValueError("Invalid verified API cost")
     return dict(id=meta["id"], condition=meta["condition"], status=ev["status"], compiled=ev["compiled"],
+                agent=meta.get("agent"), model=meta.get("model"), effort=meta.get("effort"), cli=meta.get("cli"),
+                position=meta.get("position"), session_seconds=meta.get("session_seconds"),
                 observed_model=next(iter(meta.get("observed_models") or []), None),
                 reference_passed=reference, combined_passed=combined, green_before_fix=green_before_fix,
                 error=ev.get("error"), eligible=ev.get("eligible"), detected_ids=detected,
@@ -159,7 +169,12 @@ def report(data, out, control):
         raise ValueError("No attempts available")
     check_study(folders, control)
     rows = [score(p) for p in folders]
-    title = "Synthetic controls · no AI observations" if control else f"Claude Code · {len(rows)}/20 attempts"
+    first = rows[0]
+    label = f'{first["agent"]} · {first["model"]}'
+    if first["effort"]:
+        label += f' · {first["effort"]}'
+        rows.sort(key=lambda row: row["position"])
+    title = "Synthetic controls · no AI observations" if control else f"{label} · {len(rows)}/20 attempts"
     summary = {}
     lines = ["# " + title, "", "Rates are fractions. Missing values are unavailable. SD is the sample standard deviation.", "",
              "| Arm | Population | n | Built | Eligible | Mean detection | Suites reinforcing | Invalid cases / cases |",

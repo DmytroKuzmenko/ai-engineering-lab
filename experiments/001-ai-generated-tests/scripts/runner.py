@@ -183,6 +183,10 @@ def evaluate_saved(target):
     for folder in folders:
         require(pilot or folder.name in schedule(), "Invalid primary slot")
         verify_saved_run(read(folder / "run.json"), folder.name)
+    evaluate_folders(folders)
+
+
+def evaluate_folders(folders):
     pending = [p for p in folders if not (p / "evaluation.json").exists()]
     if pending:
         build()
@@ -191,10 +195,19 @@ def evaluate_saved(target):
         require(meta["fingerprint"] == fingerprint() and meta["state"] == "generated", "Incompatible run")
         source = folder / "Generated.cs"
         require(meta["source_sha256"] == digest(source.read_bytes()), "Generated file changed")
+        # Preserve incomplete evidence if an evaluation process was interrupted.
+        if (folder / "matrix").exists() or (folder / "metrics").exists():
+            partial = Path(tempfile.mkdtemp(prefix="interrupted-", dir=folder))
+            for name in ("matrix", "metrics"):
+                if (folder / name).exists():
+                    (folder / name).rename(partial / name)
         result = evaluate(source, folder)
-        write_json(folder / "review.json", review_rows(result["cases"]))
         if result.get("error"):
             print("Inspect evidence before interpreting this run.")
+    for folder in folders:
+        review = folder / "review.json"
+        if not review.exists():
+            write_json(review, review_rows(read(folder / "evaluation.json")["cases"]))
 
 
 def main():
@@ -207,7 +220,7 @@ def main():
     args = parser.parse_args()
     if args.command == "help":
         parser.print_help()
-        print("Also: doctor, restore, install-cli")
+        print("Also: doctor, restore, manual --help, install-cli")
     elif args.command == "prepare":
         verify_isolation()
         print(" ".join(schedule()))
@@ -233,7 +246,14 @@ def main():
     elif args.command == "reproduce":
         source = Path(args.target or "").resolve()
         require(source.is_relative_to(ROOT / "results") and source.is_dir(), "Use a results/ snapshot directory")
-        analyze(source, LAB / "reproduced")
+        destination = LAB / "reproduced"
+        folders = sorted(p for p in source.iterdir() if p.is_dir())
+        if folders:
+            meta = read(folders[0] / "run.json")
+            if meta["kind"] == "manual":
+                identity = [meta[k] for k in ("agent", "model", "effort", "cli", "commit", "fingerprint")]
+                destination = destination / "manual" / digest(json.dumps(identity).encode())
+        analyze(source, destination)
 
 
 if __name__ == "__main__":
