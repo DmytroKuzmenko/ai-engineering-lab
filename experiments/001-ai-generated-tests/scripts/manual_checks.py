@@ -1,12 +1,12 @@
 """Synthetic file handoffs in temporary storage. These checks never launch a client."""
-from contextlib import redirect_stdout
 import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from manual import Study
-from materials import ROOT, schedule, write_json
+from materials import ROOT, digest, schedule, write_json
 from report import check_study, score
 from runner import read
 
@@ -19,9 +19,11 @@ class ManualChecks(unittest.TestCase):
         self.claude = self.study("claude")
         self.codex = self.study("codex")
         self.raw = (ROOT / "controls/Legacy.cs").read_bytes().replace(b"\n", b"\r\n")
-        omit = redirect_stdout(io.StringIO())
-        omit.__enter__()
-        self.addCleanup(omit.__exit__, None, None, None)
+        self.enterContext(patch("manual.sys.stdout")).isatty.return_value = True
+        self.stdin = self.enterContext(patch("manual.sys.stdin"))
+        self.stdin.isatty.return_value = True
+        self.stdin.buffer = io.BytesIO()
+        self.answer = self.enterContext(patch("builtins.input", return_value="complete"))
 
     def study(self, name):
         return Study(name, self.base, "synthetic-control", "test-only")
@@ -34,8 +36,8 @@ class ManualChecks(unittest.TestCase):
     def finish_control(self, study):
         folder, meta = self.start_control(study)
         study.exited(folder, meta, 0)
-        (folder / "inbox/Generated.cs").write_bytes(self.raw)
-        study.accept_response()
+        (folder / "inbox/response.txt").write_bytes(self.raw)
+        study.collect(confirmed=True)
         return folder
 
     def test_both_schedules_identical_and_isolated(self):
@@ -46,8 +48,11 @@ class ManualChecks(unittest.TestCase):
             self.assertNotEqual(left, right)
             for folder in (left, right):
                 self.assertEqual(folder.name, slot)
+                self.assertEqual((folder / "inbox/response.txt").read_bytes(), self.raw)
                 self.assertEqual((folder / "Generated.cs").read_bytes(), self.raw)
                 meta = read(folder / "run.json")
+                self.assertEqual(meta["response_sha256"], meta["source_sha256"])
+                self.assertEqual(meta["transfer_status"], "complete")
                 self.assertEqual(meta["billing"], "subscription")
                 self.assertTrue(all(meta[k] is None for k in ("usage", "seconds", "estimated_usd", "actual_usd")))
             self.assertEqual((left / "prompt.txt").read_bytes(), (right / "prompt.txt").read_bytes())
@@ -70,8 +75,8 @@ class ManualChecks(unittest.TestCase):
         self.assertEqual(restarted, folder)
         self.assertEqual(len(meta["sessions"]), 2)
         with self.assertRaises(RuntimeError):
-            self.claude.collect(confirmed=True)
-        (folder / "inbox/Generated.cs").write_bytes(self.raw)
+            self.claude.collect()
+        (folder / "inbox/response.txt").write_bytes(self.raw)
         with self.assertRaises(RuntimeError):
             self.claude.collect(unsubmitted=True)
         self.study("claude").collect(confirmed=True)
@@ -79,12 +84,90 @@ class ManualChecks(unittest.TestCase):
             self.claude.collect(confirmed=True)
         self.assertEqual(self.claude.prepare()[0].name, "D1")
 
-    def test_failed_slot_preserves_partial_source(self):
+    def test_fenced_noncompiling_reply_and_separate_hashes(self):
+        folder, _ = self.start_control(self.claude)
+        broken = (ROOT / "controls/Broken.cs").read_bytes()
+        reply = b"```csharp\r\n" + broken + b"\r\n```\r\n"
+        self.stdin.buffer = io.BytesIO(reply)
+        self.claude.collect(confirmed=True)
+        original = folder / "inbox/response.txt"
+        self.assertEqual(original.read_bytes(), reply)
+        self.assertEqual((folder / "Generated.cs").read_bytes(), broken)
+        meta = self.claude.audit()[0]
+        self.assertEqual(meta["response_sha256"], digest(reply))
+        self.assertEqual(meta["source_sha256"], digest(broken))
+        original.write_bytes(broken)
+        with self.assertRaises(RuntimeError):
+            self.claude.audit()
+
+    def test_preserve_prose_around_code(self):
+        folder, _ = self.start_control(self.claude)
+        reply = b"Here is the file.\n```cs\n" + self.raw + b"\n```"
+        self.stdin.buffer = io.BytesIO(reply)
+        self.claude.collect(confirmed=True)
+        self.assertEqual((folder / "Generated.cs").read_bytes(), reply)
+
+    def test_no_code_preserves_the_complete_reply(self):
+        self.answer.return_value = "no-code"
+        for reply in (b"I cannot provide this.", b"Consider testing the boundary.", b""):
+            folder, _ = self.start_control(self.claude)
+            self.stdin.buffer = io.BytesIO(reply)
+            self.claude.collect(confirmed=True)
+            meta = self.claude.audit()[-1]
+            self.assertEqual((folder / "inbox/response.txt").read_bytes(), reply)
+            self.assertEqual(meta["response_sha256"], digest(reply))
+            self.assertIsNone(meta["source_sha256"])
+            self.assertFalse((folder / "Generated.cs").exists())
+            self.assertEqual(score(folder)["status"], "generation_failed")
+
+    def test_interrupted_transfer_requires_complete_original_and_confirmation(self):
+        folder, _ = self.start_control(self.claude)
+        original = folder / "inbox/response.txt"
+        with patch.object(self.stdin.buffer, "read1", side_effect=[self.raw[:20], KeyboardInterrupt]):
+            with self.assertRaises(KeyboardInterrupt):
+                self.claude.collect(confirmed=True)
+        self.assertEqual(original.read_bytes(), self.raw[:20])
+        original.rename(folder / "partial.txt")
+        with self.assertRaises(RuntimeError):
+            self.study("claude").collect(unsubmitted=True)
+        self.stdin.isatty.return_value = False
+        self.stdin.buffer = io.BytesIO(self.raw)
+        self.claude.collect(confirmed=True)
+        self.answer.assert_not_called()
+        self.assertEqual(self.claude.audit()[0]["state"], "opened")
+        self.stdin.isatty.return_value = True
+        self.answer.return_value = ""
+        self.claude.collect(confirmed=True)
+        self.assertFalse((folder / "Generated.cs").exists())
+        self.assertEqual(self.claude.prepare()[0], folder)
+        self.answer.return_value = "complete"
+        self.study("claude").collect(confirmed=True)
+        self.assertEqual((folder / "Generated.cs").read_bytes(), self.raw)
+        self.assertEqual(len(self.claude.audit()[0]["sessions"]), 1)
+
+    def test_reply_must_match_the_confirmed_bytes(self):
+        folder, _ = self.start_control(self.claude)
+        original = folder / "inbox/response.txt"
+        original.write_bytes(self.raw)
+
+        def change_reply(prompt):
+            original.write_bytes(b"changed")
+            return "complete"
+
+        self.answer.side_effect = change_reply
+        with self.assertRaises(RuntimeError):
+            self.claude.collect(confirmed=True)
+        self.assertFalse((folder / "Generated.cs").exists())
+        self.assertEqual(self.claude.audit()[0]["state"], "opened")
+
+    def test_failed_slot_preserves_partial_reply(self):
         folder, _ = self.start_control(self.codex)
-        partial = folder / "inbox/Generated.cs"
+        partial = folder / "inbox/response.txt"
         partial.write_bytes(b"interrupted")
+        self.answer.return_value = "partial"
         self.codex.collect(failure="Interrupted control")
         self.assertEqual(partial.read_bytes(), b"interrupted")
+        self.assertEqual(self.codex.audit()[0]["transfer_status"], "partial")
         row = score(folder)
         self.assertEqual((row["status"], row["detected"]), ("generation_failed", 0))
         self.assertEqual(self.codex.prepare()[0].name, "D1")
@@ -94,8 +177,11 @@ class ManualChecks(unittest.TestCase):
         (folder / "inputs/Retail/Settlement.cs").write_text("unexpected edit")
         with self.assertRaises(ValueError):
             self.claude.audit()
+        self.answer.return_value = "missing"
         self.claude.collect(failure="Source change")
         self.assertTrue(self.claude.audit()[0]["input_damage"])
+        self.assertEqual(self.claude.audit()[0]["transfer_status"], "missing")
+        self.answer.return_value = "complete"
         slot = self.finish_control(self.claude)
         (slot / "Generated.cs").write_text("replacement")
         with self.assertRaises(RuntimeError):
@@ -108,7 +194,7 @@ class ManualChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.codex.audit()
         extra.unlink()
-        link = folder / "inbox/Generated.cs"
+        link = folder / "inbox/response.txt"
         link.symlink_to(folder / "prompt.txt")
         with self.assertRaises(ValueError):
             self.codex.collect(confirmed=True)

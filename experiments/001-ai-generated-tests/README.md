@@ -75,7 +75,7 @@ When ready to use the subscription, run this command once per generation.
 ./lab manual next --agent claude
 ```
 
-Type `open` to enter the empty official client. Sign in with the subscription, verify Claude Sonnet 5.5 and high effort, then submit the displayed prompt manually once. Copy the original C# file and exit. Confirm the session, paste the file and finish with Ctrl+D on an empty line. Use `./lab manual collect` to complete an interrupted import. [Step-by-step instructions and failure handling](adapters/manual.md)
+Type `open` to enter the empty official client. Sign in with the subscription, verify Claude Sonnet 5.5 and high effort, then submit the displayed prompt manually once. Copy the entire assistant reply and exit. Confirm the session, paste the reply and finish with Ctrl+D on an empty line. Check the transfer before typing `complete` for a reply with C# or `no-code` for a refusal or prose-only reply. Use `./lab manual collect` to recover an interrupted transfer of the same reply. [Step-by-step instructions and failure handling](adapters/manual.md)
 
 Use `--agent codex` on each manual command for the later replication. Its independent twenty-slot schedule starts at A1. The optional API adapter retains its original commands and study archive. [Optional API runbook](adapters/README.md)
 
