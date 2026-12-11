@@ -53,3 +53,15 @@ The offline Python checks exercise a model mismatch, mixed revisions and prompts
 Initial setup exposed an unsupported Stryker version flag, a false mismatch from comparing binary files instead of the public API, and a misspelled Coverlet branch-count key. The fixes use the installed tool listing, reflection and the actual Cobertura attribute. A review rerun received a termination signal during controls. Its disposable container exited before the next run. The SDK emitted a workload verification advisory during builds. All projects target the base SDK. See the [review record](review.md) for the allocation correction, measurement safeguards and residual risks.
 
 The GitHub Actions workflow is prepared locally. Its hosted execution and the paid study are pending. After approval, follow the [generation and snapshot runbook](../adapters/README.md). Preserve the validation evidence when adding dated AI results.
+
+## Manual workflow checks · 11 December 2026
+
+The manual workflow uses the [operator guide](../adapters/manual.md) and [pre-collection amendment](../protocol/design.md). Both real schedules start with A1. The earlier CLI rejection test above belongs to the optional API adapter.
+
+The synthetic checks use isolated temporary directories and hand-written source files. They exercise all 20 positions for both profiles and compare their prompts and input hashes byte for byte. They also check duplicate collection, interruption recovery, a failed attempt with a partial file, archive integrity, source and prompt changes, injected instructions, symlinks, configuration drift and rejection of mixed cohorts.
+
+The operator records the effective settings and single-turn compliance at import. The lab records client versions and session timing. Provider-side behavior, authenticated UI details and copy fidelity still require observation during an approved manual session.
+
+The 11 December rerun of `./lab validate` passed all ten Python checks, both passes of the 15-case acceptance matrix, the four control suites, Coverlet, Stryker and six chart pairs. A separate offline cross-check paired byte-identical Legacy and Broken imports for each agent with the measured control evidence. Both profiles reproduced the D01 suite reversal and compiler rejection. These temporary fixtures were discarded.
+
+Both `./lab manual verify --agent claude` and `./lab manual verify --agent codex` passed. Each client saw the intended 4, 5, 5 and 6 read-only material files in A through D. The offline probes checked Claude Code 2.1.332 and Codex CLI 0.177.1. Each real status display reported 0 completed, 20 remaining, zero failed or incomplete, and A1 next.

@@ -1,4 +1,6 @@
-# Claude Code runbook
+> The primary study uses the [manual subscription workflow](manual.md). This page documents the optional API adapter for a separate, explicitly approved study.
+
+# Optional Claude Code API runbook
 
 ## Offline checks
 

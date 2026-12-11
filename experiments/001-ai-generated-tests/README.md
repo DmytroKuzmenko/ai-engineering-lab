@@ -4,7 +4,7 @@ A retailer promises 10% off baskets of **at least 100**. A legacy .NET service u
 
 This study asks how often generated suites detect or reinforce incorrect behavior, and whether requirements, hidden implementation bodies or worked examples change the outcome.
 
-**Status** · The [validation record](results/README.md) covers hand-written controls only. No AI observations have been collected. The proposed sample is 20 fresh Claude Code sessions, five in each condition.
+**Status** · The initial sample comprises 20 manually operated Claude Code sessions, five per condition. Collection is pending. The lab also supports a later independent Codex replication. [Validation record](results/README.md) · [Manual operator guide](adapters/manual.md)
 
 **Follow one assertion.** The hand-written legacy control expects a zero discount at 100. Both its tests passed on the combined implementation. Correcting the threshold broke that assertion in both repeats. The independent acceptance witness expects 10. [Legacy control](controls/Legacy.cs) · [Acceptance.D01](evaluation/Acceptance.cs) · [D01 rule and consequence](evaluation/traceability.md)
 
@@ -21,8 +21,8 @@ The synthetic [contract](specifications/contract.md) covers checkout, promotions
 
 ```mermaid
 flowchart LR
-    Inputs[Allowlisted materials] --> CLI[Fresh tool-free Claude process]
-    CLI --> Suite[Preserved xUnit source]
+    Inputs[Allowlisted materials] --> CLI[Operator submits one prompt in a fresh session]
+    CLI --> Suite[Operator imports original xUnit source]
     Suite --> Runner[Offline Docker evaluator]
     Runner --> Matrix[Reference + combined + 12 isolated versions]
     Matrix --> Review[Repeated case outcomes and assertion review]
@@ -51,31 +51,33 @@ Restore uses the network for two digest-pinned images, locked .NET dependencies,
 | `./lab acceptance` | Build and check the exact 15-case failure matrix twice |
 | `./lab controls` | Exercise known polarities, compiler rejection, coverage, mutation and chart exports |
 | `./lab prepare` | Check file allowlists, create isolated input sets and print the frozen order |
-| `./lab install-cli` then `./lab check-cli` | Optional pinned CLI download and offline, credential-free flag check |
-| `./lab evaluate` | Evaluate pending primary generations without changing their assertions |
-| `./lab report` or `./lab charts` | Render both tables and six figures after adjudication |
+| `./lab manual status` | Show completed, remaining, active, failed and evaluated slots |
+| `./lab manual verify` | Check the pinned client, container, input sets, validation stamp and saved attempts offline |
+| `./lab manual next` | Prepare the next scheduled slot or resume the current one |
+| `./lab manual collect` | Finish importing a reply after an interruption |
+| `./lab manual evaluate` | Evaluate the archived source using the common offline runner |
+| `./lab manual report` | Render tables and six figures after adjudication |
 | `./lab reproduce results/<snapshot>` | Replay a reviewed snapshot to `.lab/reproduced/` without AI access |
 
-### Live study · requires separate owner approval
+### Manual subscription study
 
-The adapter uses API billing. Obtain approval for the budget and supply a dedicated key in the invoking environment as described in the [runbook](adapters/README.md).
-
-```bash
-./lab generate next --approve-api
-unset ANTHROPIC_API_KEY
-```
-
-Inspect the first slot and the reported usage. With continued approval, supply the key again and resume the remaining slots.
+After offline validation, install the pinned interactive client once on each new host. Verify both the client and workspace isolation before collection.
 
 ```bash
-./lab generate all --approve-api
-unset ANTHROPIC_API_KEY
-./lab evaluate
-# Inspect each differential and complete the generated review.json files.
-./lab report
+./lab manual install --agent claude
+./lab manual verify --agent claude
+./lab manual status
 ```
 
-An optional single-condition pilot uses `./lab generate A --approve-api` and `./lab evaluate A`. Pilots stay outside the primary sample.
+When ready to use the subscription, run this command once per generation.
+
+```bash
+./lab manual next --agent claude
+```
+
+Type `open` to enter the empty official client. Sign in with the subscription, verify Claude Sonnet 5.5 and high effort, then submit the displayed prompt manually once. Copy the original C# file and exit. Confirm the session, paste the file and finish with Ctrl+D on an empty line. Use `./lab manual collect` to complete an interrupted import. [Step-by-step instructions and failure handling](adapters/manual.md)
+
+Use `--agent codex` on each manual command for the later replication. Its independent twenty-slot schedule starts at A1. The optional API adapter retains its original commands and study archive. [Optional API runbook](adapters/README.md)
 
 ## How to use the evidence
 
