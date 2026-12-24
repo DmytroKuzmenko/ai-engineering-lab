@@ -24,6 +24,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A private-repository runner has 2 CPUs and the harness asks Docker for 3.
+      # Clamp at the Docker CLI so that no fingerprinted study file changes.
+      - name: Clamp container CPU limit to the runner
+        run: |
+          shim="$RUNNER_TEMP/docker-shim"
+          mkdir -p "$shim"
+          cat > "$shim/docker" <<EOF
+          #!/usr/bin/env bash
+          max=$(nproc) args=() prev=
+          for a in "\$@"; do
+            if [[ \$prev == --cpus && \$a -gt \$max ]]; then a=\$max; fi
+            args+=("\$a") prev=\$a
+          done
+          exec $(command -v docker) "\${args[@]}"
+          EOF
+          chmod +x "$shim/docker"
+          echo "$shim" >> "$GITHUB_PATH"
       - run: ./lab doctor
       - run: ./lab restore
       - run: ./lab validate
+      - name: Show the validated study fingerprint
+        run: cat .lab/validated.json
