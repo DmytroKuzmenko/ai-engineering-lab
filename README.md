@@ -39,7 +39,8 @@ The first restore downloads pinned images and dependencies. Validation then oper
 - Submission and copying of replies were manual, so effective settings and copy fidelity rest on the operator's observation.
 - One setup session for slot A1, in which the study prompt was reported as not submitted, was excluded by the owner's decision. The protocol document does not yet record this amendment.
 - The collected runs are bound to revision `8628f17`. Evaluating or reporting them requires a checkout of that revision.
-- NuGet and Python dependencies have not been audited for vulnerabilities; restore disables NuGet audit.
+- Restore disables NuGet audit. A separate Trivy scan on 24 December 2026 found no known vulnerabilities in the locked test packages and two in the tooling: CVE-2026-142212 in YamlDotNet 18.1.0, bundled with Stryker.NET 5.2.0, and CVE-2026-137940 in Pillow 13.0.0. Both versions remain pinned. The container images were not scanned.
+- The [interview notes](experiments/001-ai-generated-tests/publication/interview-talking-points.md) describe prompt delivery on stdin, which belongs to the optional API adapter. The collected runs used manual submission in an interactive client. The publication drafts contain placeholders and report no results.
 
 See [the protocol](experiments/001-ai-generated-tests/protocol/design.md) for the full design.
 
