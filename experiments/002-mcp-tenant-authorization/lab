@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# ./lab validate   build and test offline, compare with results/ (runs restore first if needed)
+# ./lab restore    download the pinned packages into .lab/ (the only step that uses the network)
+# ./lab record     validate, but write the observed results to results/ instead of comparing
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+sdk=mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60
+
+# The study is mounted read-only. Everything the build writes goes to the ignored .lab/ directory.
+in_container() {
+    local network=$1; shift
+    docker run --rm --init --name "${LAB_NAME:-lab-002}-$$" --network "$network" \
+        --cpus 1 --memory 3g --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
+        --user "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+        -e NUGET_PACKAGES=/lab/packages -e LAB_OUTPUT=/lab/output \
+        -v "$PWD:/study:ro" -v "$PWD/.lab:/lab" -w /study "$sdk" "$@"
+}
+
+restore() {
+    mkdir -p .lab
+    in_container bridge dotnet restore tests/Tests.csproj --locked-mode --artifacts-path /lab/artifacts
+    touch .lab/restored
+}
+
+run_tests() {
+    [[ -f .lab/restored ]] || restore
+    rm -rf .lab/output && mkdir .lab/output
+    in_container none bash -euc '
+        dotnet build tests/Tests.csproj --no-restore --configuration Release --artifacts-path /lab/artifacts
+        dotnet /lab/artifacts/bin/Tests/release/Tests.dll'
+}
+
+case "${1:-}" in
+    restore) restore ;;
+    record) run_tests; cp .lab/output/{observed.csv,matrix.md} results/ ;;
+    validate)
+        run_tests
+        diff results/observed.csv .lab/output/observed.csv
+        diff results/matrix.md .lab/output/matrix.md
+        echo "72 cells match results/. Cells that differ from the hypotheses: $(diff protocol/hypotheses.csv results/observed.csv | grep -c '^>' || true) row(s)."
+        ;;
+    *) sed -n '2,4p' "$0"; exit 2 ;;
+esac

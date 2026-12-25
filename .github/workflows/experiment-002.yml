@@ -1,0 +1,28 @@
+name: Experiment 002 offline validation
+on:
+  push:
+    paths:
+      - 'experiments/002-mcp-tenant-authorization/**'
+      - '.github/workflows/experiment-002.yml'
+  pull_request:
+    paths:
+      - 'experiments/002-mcp-tenant-authorization/**'
+      - '.github/workflows/experiment-002.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/002-mcp-tenant-authorization
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./lab restore
+      - run: ./lab validate
