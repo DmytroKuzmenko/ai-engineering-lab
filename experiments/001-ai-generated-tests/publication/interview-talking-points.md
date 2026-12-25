@@ -18,7 +18,7 @@ Stryker changes syntax mechanically. Business faults capture consequences such a
 
 **How do you protect the comparison?**
 
-Each generator receives a verified input bundle on stdin in a fresh container. Tools and runtime feedback are disabled. The only host bind mount supplies the pinned Claude CLI binary. Test execution happens offline with temporary writable storage. Repeating the matrix in reverse order helps reveal instability.
+Every condition uses the same instructions and an allowlisted set of input files. Each generation had its own disposable container with an empty home and two read-only mounts: the pinned Claude Code binary and the files of that condition. The client's tools were switched off, and the generator got no compiler or test feedback. I pasted the prompt into the interactive client by hand, submitted it once and copied the reply back. The lab checks the files, the client version and the saved bytes. The effective settings, the single submission and an exact copy rest on my observation. Tests run later in a separate offline container with temporary writable storage. Repeating the matrix in reverse order helps reveal instability. [Collection procedure](../adapters/manual.md)
 
 **How do you know a differential reflects the intended fault?**
 
@@ -34,4 +34,4 @@ One domain, one agent configuration, synthetic faults and five runs per conditio
 
 **What can you claim today?**
 
-The hand-written controls exercise the planned evaluation paths. [Replace with the reviewed observations and limitations only after the live study.]
+The hand-written controls exercise the evaluation paths. The planned 20 generations are collected. The evaluator completed on 19 suites, and one did not compile. The manual review has not been done, so I claim nothing about AI-written tests. [Replace with the reviewed observations and limitations only after the review.]

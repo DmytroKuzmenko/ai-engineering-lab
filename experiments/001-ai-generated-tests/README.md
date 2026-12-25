@@ -4,7 +4,7 @@ A retailer promises 10% off baskets of **at least 100**. A legacy .NET service u
 
 This study asks how often generated suites detect or reinforce incorrect behavior, and whether requirements, hidden implementation bodies or worked examples change the outcome.
 
-**Status** · The initial sample comprises 20 manually operated Claude Code sessions, five per condition. Collection is pending. The lab also supports a later independent Codex replication. [Validation record](results/README.md) · [Manual operator guide](adapters/manual.md)
+**Status** · The initial sample comprises 20 manually operated Claude Code sessions, five per condition. All 20 were collected on 12 December 2026. The evaluator completed on 19 suites, and one did not compile. The manual review has not been done: 0 of 1060 nominated test/fault pairs have a decision, so there are no findings about AI. The lab also supports a later independent Codex replication. [Validation record](results/README.md) · [Manual operator guide](adapters/manual.md)
 
 **Follow one assertion.** The hand-written legacy control expects a zero discount at 100. Both its tests passed on the combined implementation. Correcting the threshold broke that assertion in both repeats. The independent acceptance witness expects 10. [Legacy control](controls/Legacy.cs) · [Acceptance.D01](evaluation/Acceptance.cs) · [D01 rule and consequence](evaluation/traceability.md)
 
@@ -60,6 +60,8 @@ Restore uses the network for two digest-pinned images, locked .NET dependencies,
 | `./lab reproduce results/<snapshot>` | Replay a reviewed snapshot to `.lab/reproduced/` without AI access |
 
 ### Manual subscription study
+
+The Claude Code sample is already collected. This section records the procedure and serves later cohorts.
 
 After offline validation, install the pinned interactive client once on each new host. Verify both the client and workspace isolation before collection.
 

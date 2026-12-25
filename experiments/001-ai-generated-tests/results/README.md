@@ -1,6 +1,8 @@
 # Evidence for experiment 001
 
-**Collection status** · 0 of 20 planned AI generations. This page records deterministic harness checks with synthetic, hand-written tests. Research outcomes remain open.
+**Collection status · 24 December 2026** · All 20 planned Claude Code generations were collected on 12 December. The evaluator completed on 19 suites, and one did not compile. The manual review has not been done: 0 of 1060 nominated test/fault pairs have a decision. Research outcomes remain open. Raw responses, generated tests and result matrices are not in this repository, so these counts cannot be checked from it.
+
+This page records deterministic harness checks with synthetic, hand-written tests. The sections dated 10 and 11 December were written before collection and are kept as history. Where they call collection, the paid study or hosted CI pending, they describe those dates.
 
 ## Offline validation · 10 December 2026
 
@@ -65,3 +67,7 @@ The operator records the effective settings and single-turn compliance at import
 The 11 December rerun of `./lab validate` passed all ten Python checks, both passes of the 15-case acceptance matrix, the four control suites, Coverlet, Stryker and six chart pairs. A separate offline cross-check paired byte-identical Legacy and Broken imports for each agent with the measured control evidence. Both profiles reproduced the D01 suite reversal and compiler rejection. These temporary fixtures were discarded.
 
 Both `./lab manual verify --agent claude` and `./lab manual verify --agent codex` passed. Each client saw the intended 4, 5, 5 and 6 read-only material files in A through D. The offline probes checked Claude Code 2.1.332 and Codex CLI 0.177.1. Each real status display reported 0 completed, 20 remaining, zero failed or incomplete, and A1 next.
+
+## Hosted validation · 24 December 2026
+
+The [offline controls workflow](../../../.github/workflows/experiment-001.yml) now runs on GitHub. Its [first run](https://github.com/DmytroKuzmenko/ai-engineering-lab/actions/runs/51605789023) failed during restore because the machine had 2 CPUs and the harness asks Docker for 3. The workflow now lowers that limit without changing study files. The [run on `ff64205`](https://github.com/DmytroKuzmenko/ai-engineering-lab/actions/runs/51659984174) completed `./lab doctor`, `./lab restore` and `./lab validate`. It uses the hand-written controls only and says nothing about the collected suites.
