@@ -11,7 +11,7 @@ sdk=mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:20ea3ff66cb468380b277c332
 in_container() {
     local network=$1; shift
     docker run --rm --init --name "${LAB_NAME:-lab-002}-$$" --network "$network" \
-        --cpus 1 --memory 3g --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
+        --cpus 1 --memory 2g --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
         -e NUGET_PACKAGES=/lab/packages -e LAB_OUTPUT=/lab/output \
         -v "$PWD:/study:ro" -v "$PWD/.lab:/lab" -w /study "$sdk" "$@"
@@ -38,7 +38,11 @@ case "${1:-}" in
         run_tests
         diff results/observed.csv .lab/output/observed.csv
         diff results/matrix.md .lab/output/matrix.md
-        echo "72 cells match results/. Cells that differ from the hypotheses: $(diff protocol/hypotheses.csv results/observed.csv | grep -c '^>' || true) row(s)."
+        # The summary table in the README must be the generated one.
+        grep -m7 '^| ' results/matrix.md | while IFS= read -r row; do
+            grep -Fxq -- "$row" README.md || { echo "README.md differs from results/matrix.md: $row" >&2; exit 1; }
+        done
+        echo "72 cells match results/. Rows that differ from the hypotheses: $(diff protocol/hypotheses.csv results/observed.csv | grep -c '^>' || true)."
         ;;
     *) sed -n '2,4p' "$0"; exit 2 ;;
 esac

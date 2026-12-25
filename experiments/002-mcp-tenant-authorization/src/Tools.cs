@@ -21,11 +21,11 @@ public sealed class ToolsA(OrderReader orders)
 public sealed class ToolsB(OrderReader orders)
 {
     [McpServerTool(Name = "list_orders", ReadOnly = true), Description("Lists the orders of a tenant.")]
-    public IReadOnlyList<Order> List(ClaimsPrincipal? user, string tenantId) =>
+    public IReadOnlyList<Order> List(string tenantId, ClaimsPrincipal? user = null) =>
         orders.List(Checked(user, tenantId));
 
     [McpServerTool(Name = "get_order", ReadOnly = true), Description("Reads one order.")]
-    public Order Get(ClaimsPrincipal? user, string tenantId, int orderId) =>
+    public Order Get(string tenantId, int orderId, ClaimsPrincipal? user = null) =>
         orders.Get(orderId, Checked(user, tenantId));
 
     private static string Checked(ClaimsPrincipal? user, string tenantId) =>
@@ -35,13 +35,15 @@ public sealed class ToolsB(OrderReader orders)
 /// <summary>
 /// Designs C and D: the tenant comes only from the caller's identity. The SDK injects the
 /// ClaimsPrincipal and leaves it out of the tool schema. D differs only in the data layer.
+/// "= null" matters: without a default value, SDK 2.5.0 fails before the tool runs when the
+/// caller has no identity, and the client sees only a general error.
 /// </summary>
 [McpServerToolType]
 public sealed class ToolsCD(OrderReader orders)
 {
     [McpServerTool(Name = "list_orders", ReadOnly = true), Description("Lists your orders.")]
-    public IReadOnlyList<Order> List(ClaimsPrincipal? user) => orders.List(Caller.Tenant(user));
+    public IReadOnlyList<Order> List(ClaimsPrincipal? user = null) => orders.List(Caller.Tenant(user));
 
     [McpServerTool(Name = "get_order", ReadOnly = true), Description("Reads one of your orders.")]
-    public Order Get(ClaimsPrincipal? user, int orderId) => orders.Get(orderId, Caller.Tenant(user));
+    public Order Get(int orderId, ClaimsPrincipal? user = null) => orders.Get(orderId, Caller.Tenant(user));
 }

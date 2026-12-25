@@ -107,4 +107,4 @@ This is a demonstration of known principles on a current MCP stack, not a new cl
 
 ## Amendments
 
-None.
+**25 December 2026, after the first run.** The first run stopped at `no-identity`, before it wrote any result. The tools declared `ClaimsPrincipal? user` without a default value. For a call without identity, SDK 2.5.0 then throws an `ArgumentException` before the tool runs, and the client gets the text "An error occurred invoking 'list_orders'." No data was returned, but this is not one of the server's own refusals, so the run stopped as designed. The parameter is now `ClaimsPrincipal? user = null`. Designs, calls, outcomes and hypotheses did not change.
