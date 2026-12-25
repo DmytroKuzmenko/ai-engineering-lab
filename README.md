@@ -7,6 +7,7 @@ Reproducible engineering experiments about using AI in software delivery. Each s
 | Study | Engineering question | Stack | Evidence |
 |---|---|---|---|
 | [001 · AI-generated tests](experiments/001-ai-generated-tests/README.md) | Can a test suite pass on faulty retail code and resist a correct fix? | .NET 10, xUnit, Coverlet, Stryker.NET, Docker | [Control validation](experiments/001-ai-generated-tests/results/README.md) · AI suites collected, review not done, no AI findings |
+| [002 · Tenant authorization behind MCP tools](experiments/002-mcp-tenant-authorization/README.md) | Where must tenant authorization live when an AI assistant calls tools? | .NET 10, MCP C# SDK, xUnit, Docker | [Call × design matrix](experiments/002-mcp-tenant-authorization/results/matrix.md) · scripted calls, no model used |
 
 ## Status · 24 December 2026
 
